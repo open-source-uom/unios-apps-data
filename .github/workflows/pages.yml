@@ -1,0 +1,56 @@
+name: Deploy data to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Validate announcement JSON
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          p = pathlib.Path("unidesk/announcements.json")
+          if p.stat().st_size == 0:
+              sys.exit("unidesk/announcements.json is empty")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          missing = {"schema_version", "published_at", "title", "body"} - set(data)
+          if missing:
+              sys.exit(f"missing keys: {sorted(missing)}")
+          print("ok:", data["title"], data["published_at"])
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Stage site
+        run: |
+          mkdir -p _site
+          cp -r unidesk _site/
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

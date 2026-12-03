@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 MAX_BODY_CHARS = 4000
+MAX_ITEMS = 10
 DEFAULT_PAYLOAD = Path("unidesk/announcements.json")
 
 
@@ -57,6 +58,9 @@ def main(argv=None):
         items = _items(json.loads(args.payload.read_text(encoding="utf-8")))
     except (OSError, ValueError) as exc:
         return f"invalid payload: {exc}"
+
+    if len(items) > MAX_ITEMS:
+        return f"{len(items)} announcements, limit {MAX_ITEMS}"
 
     seen = set()
     for index, item in enumerate(items):

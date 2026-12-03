@@ -1,0 +1,53 @@
+name: Deploy unidesk data to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unidesk/**"
+      - "scripts/validate_announcements.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Validate announcements.json
+        run: |
+          git show HEAD^:unidesk/announcements.json > /tmp/prev.json 2>/dev/null || true
+          if git log -1 --format=%B | grep -qF '[allow-rewind]'; then
+            echo "override present, skipping rewind check"
+            rm -f /tmp/prev.json
+          fi
+          python3 scripts/validate_announcements.py --prev /tmp/prev.json
+
+      - uses: actions/configure-pages@v6
+
+      - name: Stage payload
+        run: |
+          mkdir -p _site
+          cp -r unidesk _site/unidesk
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
